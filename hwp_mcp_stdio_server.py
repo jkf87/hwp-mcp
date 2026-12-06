@@ -11,20 +11,21 @@ import time
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
 
-# Configure logging
-# MCP 클라이언트가 실행하는 작업 디렉터리는 쓰기 불가일 수 있으므로 스크립트 위치에 로그를 남깁니다.
-logging.basicConfig(
-    level=logging.INFO,
-    filename=os.path.join(current_dir, "hwp_mcp_stdio_server.log"),
-    filemode="a",
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-)
-
-# 추가 스트림 핸들러 설정 (별도로 추가)
-stderr_handler = logging.StreamHandler(sys.stderr)
-stderr_handler.setFormatter(logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s"))
 logger = logging.getLogger("hwp-mcp-stdio-server")
-logger.addHandler(stderr_handler)
+log_format = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+try:
+    logging.basicConfig(
+        level=logging.INFO,
+        filename=os.path.join(current_dir, "hwp_mcp_stdio_server.log"),
+        format=log_format,
+    )
+except OSError:
+    # 공유 Python 설치 등에서 패키지 디렉터리가 읽기 전용일 수 있습니다.
+    logging.basicConfig(level=logging.INFO, stream=sys.stderr, format=log_format)
+else:
+    stderr_handler = logging.StreamHandler(sys.stderr)
+    stderr_handler.setFormatter(logging.Formatter(log_format))
+    logger.addHandler(stderr_handler)
 
 # Set up paths
 sys.path.append(current_dir)
