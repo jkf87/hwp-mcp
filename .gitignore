@@ -5,3 +5,7 @@ __pycache__/
 .Python
 *.log
 *.hwp
+dist/
+build/
+*.egg-info/
+.venv/

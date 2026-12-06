@@ -25,6 +25,28 @@ HWP-MCP는 한글 워드 프로세서(HWP)를 Claude와 같은 AI 모델이 제�
 
 ## 설치 방법
 
+### 방법 1: uvx로 바로 실행 (권장)
+
+[uv](https://docs.astral.sh/uv/getting-started/installation/)가 설치되어 있으면 저장소를 클론하거나 의존성을 따로 설치할 필요가 없습니다. 아래 명령 한 줄로 GitHub에서 받아 실행하며, Python과 의존성은 uv가 알아서 준비합니다.
+
+```bash
+uvx --from git+https://github.com/jkf87/hwp-mcp hwp-mcp
+```
+
+MCP 서버는 클라이언트와 표준 입출력으로 통신하므로, 보통은 터미널에서 직접 실행하지 않고 아래 [Claude와 함께 사용하기](#claude와-함께-사용하기)처럼 MCP 클라이언트 설정에 등록해 사용합니다.
+
+> PyPI에 올라와 있는 `hwp-mcp` 패키지는 이 저장소와 다른 프로젝트입니다. `uvx hwp-mcp`처럼 `--from` 없이 실행하지 말고, 위처럼 GitHub 주소를 지정하세요.
+
+### 방법 2: pip으로 설치
+
+```bash
+pip install git+https://github.com/jkf87/hwp-mcp
+```
+
+설치하면 `hwp-mcp` 명령으로 서버를 실행할 수 있습니다.
+
+### 방법 3: 저장소 클론 후 직접 실행
+
 1. 저장소 클론:
 ```bash
 git clone https://github.com/jkf87/hwp-mcp.git
@@ -45,7 +67,24 @@ pip install "mcp<2"
 
 ### Claude와 함께 사용하기
 
-Claude 데스크톱 설정 파일에 다음과 같이 HWP-MCP 서버를 등록하세요:
+Claude 데스크톱 설정 파일에 다음과 같이 HWP-MCP 서버를 등록하세요.
+
+uvx를 사용하는 경우 (권장):
+
+```json
+{
+  "mcpServers": {
+    "hwp": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/jkf87/hwp-mcp", "hwp-mcp"]
+    }
+  }
+}
+```
+
+> `uvx`를 찾을 수 없다는 오류가 나면 `command`에 uvx의 전체 경로를 적으세요. 경로는 `where uvx`로 확인할 수 있습니다.
+
+저장소를 클론해 직접 실행하는 경우:
 
 ```json
 {
@@ -113,6 +152,7 @@ hwp_batch_operations([
 ```
 hwp-mcp/
 ├── hwp_mcp_stdio_server.py  # 메인 서버 스크립트
+├── pyproject.toml           # 패키지 설정 (uvx/pip 설치, hwp-mcp 명령)
 ├── requirements.txt         # 의존성 패키지 목록
 ├── hwp-mcp-구조설명.md       # 프로젝트 구조 설명 문서
 ├── src/

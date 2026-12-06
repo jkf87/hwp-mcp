@@ -11,20 +11,21 @@ import time
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
 
-# Configure logging
-# MCP 클라이언트가 실행하는 작업 디렉터리는 쓰기 불가일 수 있으므로 스크립트 위치에 로그를 남깁니다.
-logging.basicConfig(
-    level=logging.INFO,
-    filename=os.path.join(current_dir, "hwp_mcp_stdio_server.log"),
-    filemode="a",
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-)
-
-# 추가 스트림 핸들러 설정 (별도로 추가)
-stderr_handler = logging.StreamHandler(sys.stderr)
-stderr_handler.setFormatter(logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s"))
 logger = logging.getLogger("hwp-mcp-stdio-server")
-logger.addHandler(stderr_handler)
+log_format = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+try:
+    logging.basicConfig(
+        level=logging.INFO,
+        filename=os.path.join(current_dir, "hwp_mcp_stdio_server.log"),
+        format=log_format,
+    )
+except OSError:
+    # 공유 Python 설치 등에서 패키지 디렉터리가 읽기 전용일 수 있습니다.
+    logging.basicConfig(level=logging.INFO, stream=sys.stderr, format=log_format)
+else:
+    stderr_handler = logging.StreamHandler(sys.stderr)
+    stderr_handler.setFormatter(logging.Formatter(log_format))
+    logger.addHandler(stderr_handler)
 
 # Set up paths
 sys.path.append(current_dir)
@@ -1769,7 +1770,8 @@ def hwp_fill_column_numbers(start: int = 1, end: int = 10, column: int = 1, from
         logger.error(f"테이블 숫자 채우기 오류: {str(e)}", exc_info=True)
         return f"Error: {str(e)}"
 
-if __name__ == "__main__":
+def main():
+    """Entry point for the `hwp-mcp` command (uvx/pip) and `python hwp_mcp_stdio_server.py`."""
     logger.info("Starting HWP MCP stdio server")
     try:
         # Run the FastMCP server with stdio transport
@@ -1777,4 +1779,7 @@ if __name__ == "__main__":
     except Exception as e:
         logger.error(f"Error running server: {str(e)}", exc_info=True)
         print(f"Error: {str(e)}", file=sys.stderr)
-        sys.exit(1) 
+        sys.exit(1)
+
+if __name__ == "__main__":
+    main()
