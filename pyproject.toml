@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hwp-mcp"
+version = "0.1.0"
+description = "한글(HWP) 문서를 AI가 제어할 수 있게 해 주는 MCP 서버"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+keywords = ["mcp", "hwp", "hangul", "hancom"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: Microsoft :: Windows",
+]
+# requirements.txt와 같은 목록입니다. 한쪽을 바꾸면 다른 쪽도 함께 바꿔 주세요.
+dependencies = [
+    "mcp>=1.2.0,<2",  # mcp 2.x에서 FastMCP가 MCPServer로 변경됨
+    "olefile>=0.46",
+    "pywin32>=228; sys_platform == 'win32'",
+    "comtypes>=1.1.14; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.3.1",
+    "pytest-cov>=4.1.0",
+]
+
+[project.scripts]
+hwp-mcp = "hwp_mcp_stdio_server:main"
+
+[project.urls]
+Homepage = "https://github.com/jkf87/hwp-mcp"
+Issues = "https://github.com/jkf87/hwp-mcp/issues"
+
+# 서버는 자기 위치를 기준으로 src 모듈, 보안 모듈 DLL, 로그 파일 경로를 찾습니다.
+# 그래서 저장소와 같은 구조(hwp_mcp_stdio_server.py, src/, security_module/)로 설치해
+# 코드를 옮기지 않고도 설치본과 저장소에서 똑같이 동작하게 합니다.
+[tool.hatch.build.targets.wheel]
+only-include = ["hwp_mcp_stdio_server.py", "src", "security_module"]
+exclude = ["src/__tests__"]

@@ -1769,7 +1769,8 @@ def hwp_fill_column_numbers(start: int = 1, end: int = 10, column: int = 1, from
         logger.error(f"테이블 숫자 채우기 오류: {str(e)}", exc_info=True)
         return f"Error: {str(e)}"
 
-if __name__ == "__main__":
+def main():
+    """Entry point for the `hwp-mcp` command (uvx/pip) and `python hwp_mcp_stdio_server.py`."""
     logger.info("Starting HWP MCP stdio server")
     try:
         # Run the FastMCP server with stdio transport
@@ -1777,4 +1778,7 @@ if __name__ == "__main__":
     except Exception as e:
         logger.error(f"Error running server: {str(e)}", exc_info=True)
         print(f"Error: {str(e)}", file=sys.stderr)
-        sys.exit(1) 
+        sys.exit(1)
+
+if __name__ == "__main__":
+    main()
