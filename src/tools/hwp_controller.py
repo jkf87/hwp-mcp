@@ -37,15 +37,25 @@ class HwpController:
             bool: 연결 성공 여부
         """
         try:
-            # GetActiveObject 시도
-            try:
-                self.hwp = win32com.client.GetActiveObject("HWPFrame.HwpObject")
-                logger.info("GetActiveObject 성공 - 기존 HWP 인스턴스에 연결됨")
-            except Exception as e:
-                logger.warning(f"GetActiveObject 실패: {e}")
-                # Dispatch는 새 창을 열 수 있음 - HWP의 한계
-                self.hwp = win32com.client.Dispatch("HWPFrame.HwpObject")
-                logger.info("Dispatch로 HWP에 연결됨 (새 창이 열렸을 수 있음)")
+            # 1) Running Object Table에 등록된 실행 중인 한글 (!HwpObject.<ver>.<n>)
+            #    파일이 열린 인스턴스를 우선하고, 없으면 첫 번째 인스턴스에 연결
+            self.hwp = None
+            rot_objs = self._rot_hwp_objects()
+            if rot_objs:
+                with_doc = [r for r in rot_objs if r["path"]]
+                pick = (with_doc or rot_objs)[0]
+                self.hwp = pick["hwp"]
+                logger.info(f"ROT에서 기존 HWP 인스턴스에 연결됨: {pick['name']} ({pick['path'] or '새 문서'})")
+            if self.hwp is None:
+                # 2) GetActiveObject 시도
+                try:
+                    self.hwp = win32com.client.GetActiveObject("HWPFrame.HwpObject")
+                    logger.info("GetActiveObject 성공 - 기존 HWP 인스턴스에 연결됨")
+                except Exception as e:
+                    logger.warning(f"GetActiveObject 실패: {e}")
+                    # 3) Dispatch는 새 창을 열 수 있음 - HWP의 한계
+                    self.hwp = win32com.client.Dispatch("HWPFrame.HwpObject")
+                    logger.info("Dispatch로 HWP에 연결됨 (새 창이 열렸을 수 있음)")
             
             # 보안 모듈 등록 (파일 경로 체크 보안 경고창 방지)
             if register_security_module:
@@ -67,6 +77,55 @@ class HwpController:
         except Exception as e:
             logger.error(f"한글 프로그램 연결 실패: {e}")
             return False
+
+    @staticmethod
+    def _rot_hwp_objects() -> List[Dict[str, Any]]:
+        """
+        Running Object Table에서 실행 중인 한글 인스턴스를 모두 찾습니다.
+        한글은 ProgID가 아닌 '!HwpObject.<버전>.<번호>' 이름으로 등록하므로
+        GetActiveObject("HWPFrame.HwpObject")로는 찾을 수 없습니다.
+
+        Returns:
+            List[Dict]: {"name", "hwp", "hwnd", "path"} 목록
+        """
+        found = []
+        try:
+            try:
+                pythoncom.CoInitialize()
+            except Exception:
+                pass
+            ctx = pythoncom.CreateBindCtx(0)
+            rot = pythoncom.GetRunningObjectTable()
+            for moniker in rot.EnumRunning():
+                try:
+                    name = moniker.GetDisplayName(ctx, None)
+                except Exception:
+                    continue
+                if "HwpObject" not in name:
+                    continue
+                try:
+                    obj = rot.GetObject(moniker).QueryInterface(pythoncom.IID_IDispatch)
+                    hwp = win32com.client.Dispatch(obj)
+                except Exception as e:
+                    logger.debug(f"ROT 객체 연결 실패 {name}: {e}")
+                    continue
+                hwnd = None
+                path = ""
+                try:
+                    hwnd = int(hwp.XHwpWindows.Item(0).WindowHandle)
+                except Exception:
+                    pass
+                try:
+                    path = hwp.XHwpDocuments.Active_XHwpDocument.FullName or ""
+                except Exception:
+                    try:
+                        path = hwp.Path or ""
+                    except Exception:
+                        pass
+                found.append({"name": name, "hwp": hwp, "hwnd": hwnd, "path": path})
+        except Exception as e:
+            logger.warning(f"ROT 조회 실패: {e}")
+        return found
 
     def disconnect(self) -> bool:
         """
@@ -331,7 +390,8 @@ class HwpController:
             def enum_hwp_windows(hwnd, results):
                 try:
                     class_name = win32gui.GetClassName(hwnd)
-                    if class_name == "HwpFrame" or "Hwp" in class_name:
+                    # 한글 2024는 'HwndWrapper[hwp.exe;;...]' 클래스를 쓰므로 대소문자 무시
+                    if "hwp" in class_name.lower():
                         title = win32gui.GetWindowText(hwnd)
                         if title:  # 제목이 있는 창만
                             results.append({
@@ -345,6 +405,23 @@ class HwpController:
 
             hwp_windows = []
             win32gui.EnumWindows(enum_hwp_windows, hwp_windows)
+
+            # ROT에 등록된 한글 중 창 목록에서 빠진 것을 보충
+            known = {w["hwnd"] for w in hwp_windows}
+            for r in self._rot_hwp_objects():
+                h = r["hwnd"]
+                if h and h not in known:
+                    title = ""
+                    try:
+                        title = win32gui.GetWindowText(h)
+                    except Exception:
+                        pass
+                    hwp_windows.append({
+                        "hwnd": h,
+                        "title": title or os.path.basename(r["path"]) or r["name"],
+                        "class": "ROT"
+                    })
+                    known.add(h)
 
             for i, win in enumerate(hwp_windows):
                 instances.append({
@@ -371,6 +448,14 @@ class HwpController:
         """
         try:
             title = win32gui.GetWindowText(hwnd)
+
+            # ROT에서 해당 창의 한글 인스턴스를 직접 찾기 (창 활성화 불필요)
+            for r in self._rot_hwp_objects():
+                if r["hwnd"] == hwnd:
+                    self.hwp = r["hwp"]
+                    self.is_hwp_running = True
+                    logger.info(f"ROT로 연결됨: {r['name']} ({title})")
+                    return True, f"HWP 인스턴스에 연결됨: {title} (문서: {r['path'] or '새 문서'})"
 
             # 기존 연결 해제
             self.hwp = None
