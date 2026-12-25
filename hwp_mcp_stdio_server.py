@@ -315,7 +315,7 @@ def hwp_open(path: str) -> str:
         return f"Error: {str(e)}"
 
 @mcp.tool()
-def hwp_save(path: str = None) -> str:
+def hwp_save(path: str | None = None) -> str:
     """Save the current HWP document."""
     try:
         hwp = get_hwp_controller()
@@ -400,8 +400,8 @@ def hwp_insert_text(text: str, preserve_linebreaks: bool = True) -> str:
 
 @mcp.tool()
 def hwp_set_font(
-    name: str = None, 
-    size: int = None, 
+    name: str | None = None, 
+    size: int | None = None, 
     bold: bool = False, 
     italic: bool = False, 
     underline: bool = False,
@@ -1009,7 +1009,7 @@ def _create_letter(hwp, params, document_spec):
         return {"status": "error", "message": f"Error: {str(e)}"}
 
 @mcp.tool()
-def hwp_create_document_from_text(content: str, title: str = None, format_content: bool = True, save_filename: str = None, preserve_linebreaks: bool = True) -> dict:
+def hwp_create_document_from_text(content: str, title: str = None, format_content: bool = True, save_filename: str | None = None, preserve_linebreaks: bool = True) -> dict:
     """
     단일 문자열로 된 텍스트 내용으로 문서를 생성합니다.
     
